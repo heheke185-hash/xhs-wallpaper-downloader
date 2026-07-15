@@ -11,9 +11,12 @@
       "js": ["parser.js", "content.js"],
       "css": ["styles.css"],
       "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.xiaohongshu.com/*"],
+      "js": ["injected.js"],
+      "run_at": "document_idle",
+      "world": "MAIN"
     }
-  ],
-  "web_accessible_resources": [
-    { "resources": ["injected.js"], "matches": ["https://www.xiaohongshu.com/*"] }
   ]
 }

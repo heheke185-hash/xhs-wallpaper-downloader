@@ -1,7 +1,6 @@
 const NOTE_URL_RE = /\/(?:explore|discovery\/item)\/([0-9a-zA-Z]+)/;
 const BTN_ID = "xhs-dl-btn";
 let statusTimer = null;
-let injectedReady = false;
 
 function currentNoteId() {
   const m = location.href.match(NOTE_URL_RE);
@@ -35,15 +34,6 @@ function setStatus(text, restoreMs) {
   }
 }
 
-function ensureInjected() {
-  if (injectedReady) return;
-  const s = document.createElement("script");
-  s.src = chrome.runtime.getURL("injected.js");
-  s.onload = function () { s.remove(); };
-  (document.head || document.documentElement).appendChild(s);
-  injectedReady = true;
-}
-
 function requestState() {
   return new Promise(function (resolve) {
     const timer = setTimeout(function () {
@@ -68,11 +58,30 @@ function requestState() {
 }
 
 async function parseCurrentNote() {
-  ensureInjected();
-  await new Promise(function (r) { setTimeout(r, 50); });
   const state = await requestState();
   if (!state) return null;
   return XHSParser.extractNote(state, currentNoteId());
+}
+
+async function collectDiag() {
+  const diagPayload = { time: new Date().toISOString(), url: location.href };
+  diagPayload.injected = await new Promise(function (resolve) {
+    const t = setTimeout(function () { resolve(null); }, 1500);
+    function onDiag(e) {
+      clearTimeout(t);
+      window.removeEventListener("xhs-diag", onDiag);
+      resolve(e.detail ? JSON.parse(e.detail) : null);
+    }
+    window.addEventListener("xhs-diag", onDiag);
+    window.dispatchEvent(new CustomEvent("xhs-diag-request"));
+  });
+  try {
+    await fetch(HELPER + "/debug", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(diagPayload),
+    });
+  } catch (e) {}
 }
 
 const HELPER = "http://127.0.0.1:23987";
@@ -129,6 +138,7 @@ async function onClick() {
   const note = await parseCurrentNote();
   if (!note) {
     setStatus("解析失败，请刷新页面重试", 4000);
+    collectDiag();
     return;
   }
   if (await helperOnline()) {

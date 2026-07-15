@@ -48,5 +48,14 @@ def get_task(task_id):
     return jsonify(state)
 
 
+@app.route('/debug', methods=['POST', 'OPTIONS'])
+def debug():
+    if request.method == 'OPTIONS':
+        return ('', 204)
+    with open('/tmp/xhs-debug.json', 'a', encoding='utf-8') as f:
+        f.write(request.get_data(as_text=True) + '\n')
+    return jsonify({'ok': True})
+
+
 if __name__ == '__main__':
     app.run(host='127.0.0.1', port=23987, threaded=True)
