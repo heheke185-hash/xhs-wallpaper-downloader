@@ -75,6 +75,54 @@ async function parseCurrentNote() {
   return XHSParser.extractNote(state, currentNoteId());
 }
 
+const HELPER = "http://127.0.0.1:23987";
+
+async function helperOnline() {
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(function () { ctrl.abort(); }, 1500);
+    const res = await fetch(HELPER + "/health", { signal: ctrl.signal });
+    clearTimeout(t);
+    return res.ok;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function submitToHelper(note) {
+  const res = await fetch(HELPER + "/task", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(note),
+  });
+  if (!res.ok) throw new Error("helper " + res.status);
+  return (await res.json()).taskId;
+}
+
+function pollHelper(taskId) {
+  const timer = setInterval(async function () {
+    try {
+      const res = await fetch(HELPER + "/task/" + taskId);
+      const st = await res.json();
+      if (st.status === "done") {
+        clearInterval(timer);
+        const failed = st.results.filter(function (r) { return !r.ok; });
+        if (failed.length === 0) {
+          setStatus("完成，已保存到图片文件夹", 8000);
+        } else {
+          setStatus("完成，" + failed.length + " 项失败", 8000);
+          console.log("[小红书壁纸下载器] 失败明细", failed);
+        }
+      } else {
+        setStatus("处理中 " + st.done + "/" + st.total);
+      }
+    } catch (e) {
+      clearInterval(timer);
+      setStatus("与小助手通信中断", 6000);
+    }
+  }, 1500);
+}
+
 async function onClick() {
   setStatus("解析中");
   const note = await parseCurrentNote();
@@ -82,8 +130,18 @@ async function onClick() {
     setStatus("解析失败，请刷新页面重试", 4000);
     return;
   }
-  chrome.runtime.sendMessage({ kind: "XHS_BASIC_DOWNLOAD", note: note });
-  setStatus("已交给浏览器下载", 4000);
+  if (await helperOnline()) {
+    try {
+      setStatus("已提交小助手");
+      pollHelper(await submitToHelper(note));
+    } catch (e) {
+      chrome.runtime.sendMessage({ kind: "XHS_BASIC_DOWNLOAD", note: note });
+      setStatus("小助手异常，已改用基础下载", 6000);
+    }
+  } else {
+    chrome.runtime.sendMessage({ kind: "XHS_BASIC_DOWNLOAD", note: note });
+    setStatus("未检测到小助手，基础模式下载中", 6000);
+  }
 }
 
 chrome.runtime.onMessage.addListener(function (msg) {
