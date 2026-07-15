@@ -15,3 +15,20 @@
 .xhs-dl-btn:hover {
   background: rgba(255, 36, 66, 1);
 }
+.xhs-dl-all-btn {
+  position: fixed;
+  right: 24px;
+  bottom: 144px;
+  z-index: 99999;
+  padding: 7px 12px;
+  border: none;
+  border-radius: 20px;
+  background: rgba(255, 36, 66, 0.55);
+  color: #fff;
+  font-size: 12px;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+.xhs-dl-all-btn:hover {
+  background: rgba(255, 36, 66, 0.85);
+}

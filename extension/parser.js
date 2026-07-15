@@ -50,7 +50,36 @@
     };
   }
 
-  const api = { extractNote: extractNote, pickBestImageUrl: pickBestImageUrl, pickBestVideoUrl: pickBestVideoUrl };
+  function longTokens(url) {
+    if (!url) return [];
+    return url.split(/[/.!?]+/).filter(function (t) { return t.length > 15; });
+  }
+
+  function matchCurrentIndex(items, candidates) {
+    var sorted = candidates.slice().sort(function (a, b) { return b.area - a.area; });
+    for (var ci = 0; ci < sorted.length; ci++) {
+      var src = sorted[ci].src;
+      for (var ii = 0; ii < items.length; ii++) {
+        var item = items[ii];
+        var urls = [item.imageUrl, item.videoUrl].filter(Boolean);
+        for (var ui = 0; ui < urls.length; ui++) {
+          var tokens = longTokens(urls[ui]);
+          for (var ti = 0; ti < tokens.length; ti++) {
+            if (src.indexOf(tokens[ti]) !== -1) return item.index;
+          }
+        }
+      }
+    }
+    return 0;
+  }
+
+  const api = {
+    extractNote: extractNote,
+    pickBestImageUrl: pickBestImageUrl,
+    pickBestVideoUrl: pickBestVideoUrl,
+    longTokens: longTokens,
+    matchCurrentIndex: matchCurrentIndex,
+  };
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;
   } else {

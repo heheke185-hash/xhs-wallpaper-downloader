@@ -1,5 +1,6 @@
 const NOTE_URL_RE = /\/(?:explore|discovery\/item)\/([0-9a-zA-Z]+)/;
 const BTN_ID = "xhs-dl-btn";
+const BTN_ALL_ID = "xhs-dl-all-btn";
 let statusTimer = null;
 
 function currentNoteId() {
@@ -8,18 +9,29 @@ function currentNoteId() {
 }
 
 function ensureButton() {
-  if (document.getElementById(BTN_ID)) return;
-  const btn = document.createElement("button");
-  btn.id = BTN_ID;
-  btn.className = "xhs-dl-btn";
-  btn.textContent = "下载壁纸";
-  btn.addEventListener("click", onClick);
-  document.body.appendChild(btn);
+  if (!document.getElementById(BTN_ID)) {
+    const btn = document.createElement("button");
+    btn.id = BTN_ID;
+    btn.className = "xhs-dl-btn";
+    btn.textContent = "下载这张";
+    btn.addEventListener("click", onClickOne);
+    document.body.appendChild(btn);
+  }
+  if (!document.getElementById(BTN_ALL_ID)) {
+    const btn = document.createElement("button");
+    btn.id = BTN_ALL_ID;
+    btn.className = "xhs-dl-all-btn";
+    btn.textContent = "全部下载";
+    btn.addEventListener("click", onClickAll);
+    document.body.appendChild(btn);
+  }
 }
 
 function removeButton() {
   const btn = document.getElementById(BTN_ID);
   if (btn) btn.remove();
+  const btnAll = document.getElementById(BTN_ALL_ID);
+  if (btnAll) btnAll.remove();
 }
 
 function setStatus(text, restoreMs) {
@@ -29,7 +41,7 @@ function setStatus(text, restoreMs) {
   clearTimeout(statusTimer);
   if (restoreMs) {
     statusTimer = setTimeout(function () {
-      btn.textContent = "下载壁纸";
+      btn.textContent = "下载这张";
     }, restoreMs);
   }
 }
@@ -133,14 +145,7 @@ function pollHelper(taskId) {
   }, 1500);
 }
 
-async function onClick() {
-  setStatus("解析中");
-  const note = await parseCurrentNote();
-  if (!note) {
-    setStatus("解析失败，请刷新页面重试", 4000);
-    collectDiag();
-    return;
-  }
+async function submitNote(note) {
   if (await helperOnline()) {
     try {
       setStatus("已提交小助手");
@@ -153,6 +158,55 @@ async function onClick() {
     chrome.runtime.sendMessage({ kind: "XHS_BASIC_DOWNLOAD", note: note });
     setStatus("未检测到小助手，基础模式下载中", 6000);
   }
+}
+
+function collectVisibleMedia() {
+  const elements = Array.from(document.querySelectorAll("img, video"));
+  const candidates = [];
+  elements.forEach(function (el) {
+    const src = (el.currentSrc || el.src || el.poster || "").trim();
+    if (!src) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 150) return;
+    const viewW = window.innerWidth || document.documentElement.clientWidth;
+    const viewH = window.innerHeight || document.documentElement.clientHeight;
+    const ix = Math.max(0, Math.min(rect.right, viewW) - Math.max(rect.left, 0));
+    const iy = Math.max(0, Math.min(rect.bottom, viewH) - Math.max(rect.top, 0));
+    const area = ix * iy;
+    if (area === 0) return;
+    candidates.push({ src: src, area: area });
+  });
+  return candidates;
+}
+
+async function onClickOne() {
+  setStatus("解析中");
+  const note = await parseCurrentNote();
+  if (!note) {
+    setStatus("解析失败，请刷新页面重试", 4000);
+    collectDiag();
+    return;
+  }
+  const idx = XHSParser.matchCurrentIndex(note.items, collectVisibleMedia());
+  if (idx === 0) {
+    setStatus("未识别出当前图片，可点全部下载", 5000);
+    return;
+  }
+  const filtered = Object.assign({}, note, {
+    items: note.items.filter(function (it) { return it.index === idx; }),
+  });
+  await submitNote(filtered);
+}
+
+async function onClickAll() {
+  setStatus("解析中");
+  const note = await parseCurrentNote();
+  if (!note) {
+    setStatus("解析失败，请刷新页面重试", 4000);
+    collectDiag();
+    return;
+  }
+  await submitNote(note);
 }
 
 chrome.runtime.onMessage.addListener(function (msg) {

@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { extractNote } = require("./parser.js");
+const { extractNote, longTokens, matchCurrentIndex } = require("./parser.js");
 
 const IMG = {
   urlDefault: "https://sns-img.example/img1",
@@ -82,4 +82,69 @@ test("h264 缺失时回退 h265 视频流", () => {
   const r = extractNote(state("abc", { noteId: "abc", title: "t", imageList: [img] }), "abc");
   assert.equal(r.items[0].type, "live");
   assert.equal(r.items[0].videoUrl, "https://sns-video.example/v8h265.mp4");
+});
+
+// --- longTokens & matchCurrentIndex tests ---
+
+test("longTokens 提取长片段并忽略短片段与空 url", () => {
+  const url = "https://sns-img-hw.xhscdn.com/pre/abc123!nd_dft_wgth_webp_3/abcdefghijklmnop.jpg?imageView2=1";
+  const tokens = longTokens(url);
+  // all returned tokens must be longer than 15 chars
+  assert.ok(tokens.every(function (t) { return t.length > 15; }), "all tokens should be >15 chars");
+  // the long segment "abcdefghijklmnop" (16 chars) should be included
+  assert.ok(tokens.includes("abcdefghijklmnop"), "should include abcdefghijklmnop");
+  // empty url returns empty array
+  assert.deepEqual(longTokens(""), []);
+  assert.deepEqual(longTokens(null), []);
+});
+
+test("matchCurrentIndex 命中面积最大且 token 匹配的候选，返回对应 index", () => {
+  const tokenPart = "abcdefghijklmnopqr"; // 18 chars > 15
+  const items = [
+    { index: 1, type: "image", imageUrl: "https://cdn.example/" + tokenPart + ".jpg", videoUrl: null },
+    { index: 2, type: "image", imageUrl: "https://cdn.example/stuvwxyz01234567.jpg", videoUrl: null },
+  ];
+  const candidates = [
+    { src: "https://page.example/thumb/" + tokenPart + "?w=200", area: 5000 },
+    { src: "https://page.example/thumb/stuvwxyz01234567?w=200", area: 10000 },
+  ];
+  // largest area candidate matches item 2
+  const idx = matchCurrentIndex(items, candidates);
+  assert.equal(idx, 2);
+});
+
+test("面积最大的候选无匹配时回退到次大候选", () => {
+  const tokenPart = "abcdefghijklmnopqr"; // 18 chars > 15
+  const items = [
+    { index: 1, type: "image", imageUrl: "https://cdn.example/" + tokenPart + ".jpg", videoUrl: null },
+  ];
+  const candidates = [
+    { src: "https://page.example/unrelated/stuff/here?x=1", area: 10000 },
+    { src: "https://page.example/thumb/" + tokenPart + "?w=200", area: 3000 },
+  ];
+  const idx = matchCurrentIndex(items, candidates);
+  assert.equal(idx, 1);
+});
+
+test("动图候选用 videoUrl 的 token 也能命中", () => {
+  const vidToken = "videotokenabcdefghijk"; // 21 chars > 15
+  const items = [
+    { index: 3, type: "live", imageUrl: "https://cdn.example/cover_abcdefghijklmnop.jpg", videoUrl: "https://vid.example/" + vidToken + ".mp4" },
+  ];
+  const candidates = [
+    { src: "https://page.example/player/" + vidToken + "?t=0", area: 8000 },
+  ];
+  const idx = matchCurrentIndex(items, candidates);
+  assert.equal(idx, 3);
+});
+
+test("无任何匹配返回 0", () => {
+  const items = [
+    { index: 1, type: "image", imageUrl: "https://cdn.example/abcdefghijklmnopqr.jpg", videoUrl: null },
+  ];
+  const candidates = [
+    { src: "https://page.example/completely/unrelated/image.jpg", area: 9000 },
+  ];
+  const idx = matchCurrentIndex(items, candidates);
+  assert.equal(idx, 0);
 });
