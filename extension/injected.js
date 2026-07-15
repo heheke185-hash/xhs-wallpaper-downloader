@@ -1,54 +1,58 @@
-(function () {
+(function (root) {
+  function safeStringify(obj) {
+    var seen = new WeakSet();
+    return JSON.stringify(obj, function (k, v) {
+      if (v === undefined) return null;
+      if (typeof v === "function") return null;
+      if (typeof v === "object" && v !== null) {
+        if (seen.has(v)) return null;
+        seen.add(v);
+      }
+      return v;
+    });
+  }
+
   function send() {
-    let payload = null;
+    var payload = null;
     try {
-      const state = window.__INITIAL_STATE__;
-      if (state) {
-        payload = JSON.stringify(state, function (k, v) {
-          return v === undefined ? null : v;
-        });
+      var state = root.__INITIAL_STATE__;
+      var map = state && state.note && state.note.noteDetailMap;
+      if (map) {
+        payload = safeStringify({ note: { noteDetailMap: map } });
       }
     } catch (e) {
       payload = null;
     }
-    window.dispatchEvent(new CustomEvent("xhs-state", { detail: payload }));
+    root.dispatchEvent(new CustomEvent("xhs-state", { detail: payload }));
   }
 
   function diag() {
     var out = { hasState: false };
     try {
-      var s = window.__INITIAL_STATE__;
+      var s = root.__INITIAL_STATE__;
       out.hasState = !!s;
       if (s) {
         out.topKeys = Object.keys(s);
         out.noteKeys = s.note ? Object.keys(s.note) : null;
         var m = s.note && s.note.noteDetailMap;
         out.mapKeys = m ? Object.keys(m) : null;
-        if (m) {
-          out.entries = Object.keys(m).slice(0, 5).map(function (k) {
-            var e0 = m[k] || {};
-            var n = e0.note || {};
-            return {
-              id: k,
-              entryKeys: Object.keys(e0),
-              noteKeys: Object.keys(n),
-              imageCount: n.imageList ? n.imageList.length : null,
-              firstImageKeys: n.imageList && n.imageList[0] ? Object.keys(n.imageList[0]) : null
-            };
-          });
-        }
         try {
-          out.stringifyLen = JSON.stringify(s, function (k, v) { return v === undefined ? null : v; }).length;
+          out.payloadLen = m ? safeStringify({ note: { noteDetailMap: m } }).length : null;
         } catch (e) {
-          out.stringifyErr = String(e);
+          out.payloadErr = String(e);
         }
       }
     } catch (e) {
       out.diagErr = String(e);
     }
-    window.dispatchEvent(new CustomEvent("xhs-diag", { detail: JSON.stringify(out) }));
+    root.dispatchEvent(new CustomEvent("xhs-diag", { detail: JSON.stringify(out) }));
   }
 
-  window.addEventListener("xhs-state-request", send);
-  window.addEventListener("xhs-diag-request", diag);
-})();
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = { safeStringify: safeStringify };
+  }
+  if (typeof root.addEventListener === "function") {
+    root.addEventListener("xhs-state-request", send);
+    root.addEventListener("xhs-diag-request", diag);
+  }
+})(typeof self !== "undefined" ? self : this);
