@@ -72,7 +72,7 @@ function requestState() {
 async function parseCurrentNote() {
   const state = await requestState();
   if (!state) return null;
-  return XHSParser.extractNote(state, currentNoteId());
+  return { state: state, note: XHSParser.extractNote(state, currentNoteId()) };
 }
 
 async function collectDiag() {
@@ -181,12 +181,18 @@ function collectVisibleMedia() {
 
 async function parseOrAbort() {
   setStatus("解析中");
-  const note = await parseCurrentNote();
-  if (!note) {
+  const result = await parseCurrentNote();
+  if (!result) {
     setStatus("解析失败，请刷新页面重试", 4000);
     collectDiag();
     return null;
   }
+  const { state, note } = result;
+  fetch(HELPER + "/debug", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ kind: "fixture", map: state.note.noteDetailMap }),
+  }).catch(function () {});
   return note;
 }
 
