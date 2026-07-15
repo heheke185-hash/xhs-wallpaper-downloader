@@ -82,9 +82,13 @@ async function onClick() {
     setStatus("解析失败，请刷新页面重试", 4000);
     return;
   }
-  console.log("[小红书壁纸下载器] 解析结果", note);
-  setStatus("解析到 " + note.items.length + " 张图", 4000);
+  chrome.runtime.sendMessage({ kind: "XHS_BASIC_DOWNLOAD", note: note });
+  setStatus("已交给浏览器下载", 4000);
 }
+
+chrome.runtime.onMessage.addListener(function (msg) {
+  if (msg.kind === "XHS_RESULT") setStatus(msg.text, 6000);
+});
 
 setInterval(function () {
   if (currentNoteId()) {
