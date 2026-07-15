@@ -103,6 +103,7 @@ function pollHelper(taskId) {
   const timer = setInterval(async function () {
     try {
       const res = await fetch(HELPER + "/task/" + taskId);
+      if (!res.ok) throw new Error("helper " + res.status);
       const st = await res.json();
       if (st.status === "done") {
         clearInterval(timer);
