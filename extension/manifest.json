@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "小红书壁纸下载器",
+  "version": "0.1.0",
+  "description": "一键下载小红书笔记的原图和动态图片，支持 AI 修复和 Live Photo 转换",
+  "permissions": ["downloads"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://www.xiaohongshu.com/*"],
+      "js": ["parser.js", "content.js"],
+      "css": ["styles.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    { "resources": ["injected.js"], "matches": ["https://www.xiaohongshu.com/*"] }
+  ]
+}
