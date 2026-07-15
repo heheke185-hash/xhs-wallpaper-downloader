@@ -65,3 +65,21 @@ test("无数据返回 null", () => {
   assert.equal(extractNote(null, "abc"), null);
   assert.equal(extractNote(state("abc", { noteId: "abc", imageList: [] }), "abc"), null);
 });
+
+test("livePhoto 为真但无视频流时按静态图处理", () => {
+  const img = { urlDefault: "https://sns-img.example/img9", livePhoto: true, stream: {} };
+  const r = extractNote(state("abc", { noteId: "abc", title: "t", imageList: [img] }), "abc");
+  assert.equal(r.items[0].type, "image");
+  assert.equal(r.items[0].videoUrl, null);
+});
+
+test("h264 缺失时回退 h265 视频流", () => {
+  const img = {
+    urlDefault: "https://sns-img.example/img8",
+    livePhoto: true,
+    stream: { h265: [{ masterUrl: "https://sns-video.example/v8h265.mp4" }] },
+  };
+  const r = extractNote(state("abc", { noteId: "abc", title: "t", imageList: [img] }), "abc");
+  assert.equal(r.items[0].type, "live");
+  assert.equal(r.items[0].videoUrl, "https://sns-video.example/v8h265.mp4");
+});
