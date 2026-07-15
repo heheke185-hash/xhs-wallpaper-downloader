@@ -10,7 +10,8 @@ def test_health():
     body = r.get_json()
     assert body['status'] == 'ok'
     assert body['version'] == '0.1.0'
-    assert r.headers['Access-Control-Allow-Origin'] == '*'
+    # No Origin header → no CORS header set
+    assert 'Access-Control-Allow-Origin' not in r.headers
 
 
 def test_task_flow(monkeypatch):
@@ -44,11 +45,33 @@ def test_task_not_found():
     client = server.app.test_client()
     r = client.get('/task/nope')
     assert r.status_code == 404
-    assert r.headers['Access-Control-Allow-Origin'] == '*'
+    # No Origin header → no CORS header set
+    assert 'Access-Control-Allow-Origin' not in r.headers
 
 
 def test_options_preflight():
     client = server.app.test_client()
     r = client.options('/task')
     assert r.status_code == 204
-    assert r.headers['Access-Control-Allow-Origin'] == '*'
+    # No Origin header → no CORS header set
+    assert 'Access-Control-Allow-Origin' not in r.headers
+
+
+def test_allowed_origin_echoed():
+    client = server.app.test_client()
+    r = client.get('/health', headers={'Origin': 'https://www.xiaohongshu.com'})
+    assert r.status_code == 200
+    assert r.headers.get('Access-Control-Allow-Origin') == 'https://www.xiaohongshu.com'
+
+
+def test_foreign_origin_blocked():
+    client = server.app.test_client()
+    r = client.post('/task', headers={'Origin': 'https://evil.example'},
+                    json={})
+    assert r.status_code == 403
+
+
+def test_no_origin_allowed():
+    client = server.app.test_client()
+    r = client.get('/health')
+    assert r.status_code == 200

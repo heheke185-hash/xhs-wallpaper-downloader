@@ -1,4 +1,5 @@
 import stat
+import subprocess
 
 import pytest
 from PIL import Image
@@ -58,3 +59,14 @@ def test_enhance_scale2_halves_output(tmp_path, fake_bin):
     out = enhance.enhance_image(src, 2, bin_dir=fake_bin)
     with Image.open(out) as im:
         assert (im.width, im.height) == (50, 40)
+
+
+def test_enhance_timeout_raises_unavailable(tmp_path, fake_bin, monkeypatch):
+    def raise_timeout(*args, **kwargs):
+        raise subprocess.TimeoutExpired(cmd='fake', timeout=600)
+
+    monkeypatch.setattr(subprocess, 'run', raise_timeout)
+    src = tmp_path / 'a.png'
+    Image.new('RGB', (100, 80)).save(src)
+    with pytest.raises(enhance.EnhanceUnavailable):
+        enhance.enhance_image(src, 4, bin_dir=fake_bin)

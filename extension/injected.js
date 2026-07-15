@@ -1,15 +1,23 @@
 (function (root) {
   function safeStringify(obj) {
-    var seen = new WeakSet();
-    return JSON.stringify(obj, function (k, v) {
-      if (v === undefined) return null;
-      if (typeof v === "function") return null;
-      if (typeof v === "object" && v !== null) {
-        if (seen.has(v)) return null;
-        seen.add(v);
+    function prune(value, ancestors) {
+      if (value === undefined) return null;
+      if (typeof value === "function") return null;
+      if (value === null || typeof value !== "object") return value;
+      if (ancestors.indexOf(value) !== -1) return null;
+      var next = ancestors.concat([value]);
+      if (Array.isArray(value)) {
+        return value.map(function (v) { return prune(v, next); });
       }
-      return v;
-    });
+      var out = {};
+      for (var k in value) {
+        if (Object.prototype.hasOwnProperty.call(value, k)) {
+          out[k] = prune(value[k], next);
+        }
+      }
+      return out;
+    }
+    return JSON.stringify(prune(obj, []));
   }
 
   function send() {
@@ -26,33 +34,10 @@
     root.dispatchEvent(new CustomEvent("xhs-state", { detail: payload }));
   }
 
-  function diag() {
-    var out = { hasState: false };
-    try {
-      var s = root.__INITIAL_STATE__;
-      out.hasState = !!s;
-      if (s) {
-        out.topKeys = Object.keys(s);
-        out.noteKeys = s.note ? Object.keys(s.note) : null;
-        var m = s.note && s.note.noteDetailMap;
-        out.mapKeys = m ? Object.keys(m) : null;
-        try {
-          out.payloadLen = m ? safeStringify({ note: { noteDetailMap: m } }).length : null;
-        } catch (e) {
-          out.payloadErr = String(e);
-        }
-      }
-    } catch (e) {
-      out.diagErr = String(e);
-    }
-    root.dispatchEvent(new CustomEvent("xhs-diag", { detail: JSON.stringify(out) }));
-  }
-
   if (typeof module !== "undefined" && module.exports) {
     module.exports = { safeStringify: safeStringify };
   }
   if (typeof root.addEventListener === "function") {
     root.addEventListener("xhs-state-request", send);
-    root.addEventListener("xhs-diag-request", diag);
   }
 })(typeof self !== "undefined" ? self : this);

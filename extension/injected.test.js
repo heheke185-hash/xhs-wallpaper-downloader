@@ -22,3 +22,11 @@ test("undefined 与函数被替换为 null", () => {
   const out = safeStringify({ a: undefined, b: function () {}, c: 1 });
   assert.deepEqual(JSON.parse(out), { a: null, b: null, c: 1 });
 });
+
+test("共享但非循环的引用被完整保留", () => {
+  const shared = { noteId: "n1", title: "t", imageList: [{ urlDefault: "https://x/a" }] };
+  const map = { a: { note: shared }, b: { note: shared } };
+  const parsed = JSON.parse(safeStringify({ note: { noteDetailMap: map } }));
+  assert.equal(parsed.note.noteDetailMap.a.note.imageList[0].urlDefault, "https://x/a");
+  assert.equal(parsed.note.noteDetailMap.b.note.imageList[0].urlDefault, "https://x/a");
+});

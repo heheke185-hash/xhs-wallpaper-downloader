@@ -32,6 +32,7 @@
     const note = entry && entry.note;
     if (!note || !Array.isArray(note.imageList) || note.imageList.length === 0) return null;
     const items = note.imageList
+      .filter(function (img) { return img && typeof img === "object"; })
       .map(function (img, i) {
         const videoUrl = img.livePhoto ? pickBestVideoUrl(img) : null;
         return {

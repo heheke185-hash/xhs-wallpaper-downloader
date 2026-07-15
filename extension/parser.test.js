@@ -140,6 +140,16 @@ test("动图候选用 videoUrl 的 token 也能命中", () => {
   assert.equal(idx, 3);
 });
 
+test("imageList 含 null 项时跳过不报错", () => {
+  const validImg = { urlDefault: "https://sns-img.example/img1", livePhoto: false };
+  const validImg2 = { urlDefault: "https://sns-img.example/img2", livePhoto: false };
+  const s = state("abc", { noteId: "abc", title: "t", imageList: [validImg, null, validImg2] });
+  const r = extractNote(s, "abc");
+  assert.equal(r.items.length, 2);
+  assert.equal(r.items[0].imageUrl, "https://sns-img.example/img1");
+  assert.equal(r.items[1].imageUrl, "https://sns-img.example/img2");
+});
+
 test("无任何匹配返回 0", () => {
   const items = [
     { index: 1, type: "image", imageUrl: "https://cdn.example/abcdefghijklmnopqr.jpg", videoUrl: null },

@@ -33,7 +33,10 @@ def enhance_image(src, scale, bin_dir=BIN_DIR):
         '-s', '4',
         '-m', str(bin_dir / 'models'),
     ]
-    proc = subprocess.run(cmd, capture_output=True, timeout=600)
+    try:
+        proc = subprocess.run(cmd, capture_output=True, timeout=600)
+    except (subprocess.TimeoutExpired, OSError) as e:
+        raise EnhanceUnavailable('修复超时或引擎无法执行') from e
     if proc.returncode != 0 or not out.exists():
         raise EnhanceUnavailable(proc.stderr.decode(errors='ignore')[-200:] or '引擎执行失败')
     if scale == 2:
