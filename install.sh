@@ -2,6 +2,17 @@
 set -euo pipefail
 cd "$(dirname "$0")/helper"
 
+# 前置检查：确认 Python 3.10 及以上版本可用
+if ! command -v python3 &>/dev/null; then
+  echo "未找到 Python 3。请先安装 Python 3.10 或更高版本，可从 https://www.python.org 下载，或通过 Homebrew 执行 brew install python3 安装。"
+  exit 1
+fi
+PY_OK=$(python3 -c 'import sys; print(sys.version_info >= (3, 10))')
+if [ "$PY_OK" != "True" ]; then
+  echo "当前 Python 3 版本过低，需要 3.10 或以上版本。请升级后再运行本脚本，可从 https://www.python.org 下载新版本，或通过 Homebrew 执行 brew install python3 升级。"
+  exit 1
+fi
+
 echo "第一步 创建 Python 运行环境"
 python3 -m venv .venv
 .venv/bin/pip install --upgrade pip -q
