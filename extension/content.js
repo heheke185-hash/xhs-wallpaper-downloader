@@ -179,14 +179,20 @@ function collectVisibleMedia() {
   return candidates;
 }
 
-async function onClickOne() {
+async function parseOrAbort() {
   setStatus("解析中");
   const note = await parseCurrentNote();
   if (!note) {
     setStatus("解析失败，请刷新页面重试", 4000);
     collectDiag();
-    return;
+    return null;
   }
+  return note;
+}
+
+async function onClickOne() {
+  const note = await parseOrAbort();
+  if (!note) return;
   const idx = XHSParser.matchCurrentIndex(note.items, collectVisibleMedia());
   if (idx === 0) {
     setStatus("未识别出当前图片，可点全部下载", 5000);
@@ -199,13 +205,8 @@ async function onClickOne() {
 }
 
 async function onClickAll() {
-  setStatus("解析中");
-  const note = await parseCurrentNote();
-  if (!note) {
-    setStatus("解析失败，请刷新页面重试", 4000);
-    collectDiag();
-    return;
-  }
+  const note = await parseOrAbort();
+  if (!note) return;
   await submitNote(note);
 }
 

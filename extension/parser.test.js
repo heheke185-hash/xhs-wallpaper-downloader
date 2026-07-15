@@ -93,6 +93,8 @@ test("longTokens 提取长片段并忽略短片段与空 url", () => {
   assert.ok(tokens.every(function (t) { return t.length > 15; }), "all tokens should be >15 chars");
   // the long segment "abcdefghijklmnop" (16 chars) should be included
   assert.ok(tokens.includes("abcdefghijklmnop"), "should include abcdefghijklmnop");
+  // short segments like "abc123" (6 chars) should be excluded
+  assert.ok(!tokens.includes("abc123"), "should exclude short segments like abc123");
   // empty url returns empty array
   assert.deepEqual(longTokens(""), []);
   assert.deepEqual(longTokens(null), []);
