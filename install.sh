@@ -10,9 +10,11 @@ python3 -m venv .venv
 echo "第二步 下载 AI 修复引擎"
 if [ ! -f bin/realesrgan-ncnn-vulkan ]; then
   mkdir -p bin
-  curl -L -o /tmp/realesrgan.zip \
+  ZIP="$(mktemp -t realesrgan).zip"
+  curl -L -o "$ZIP" \
     "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-macos.zip"
-  unzip -o -q /tmp/realesrgan.zip -d bin
+  unzip -o -q "$ZIP" -d bin
+  rm -f "$ZIP"
   chmod +x bin/realesrgan-ncnn-vulkan
   xattr -dr com.apple.quarantine bin 2>/dev/null || true
 fi
@@ -31,6 +33,7 @@ cat > "$PLIST" <<EOF
   </array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>/tmp/xhs-wallpaper-helper.log</string>
   <key>StandardErrorPath</key><string>/tmp/xhs-wallpaper-helper.log</string>
 </dict></plist>
 EOF
